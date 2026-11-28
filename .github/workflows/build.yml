@@ -16,27 +16,27 @@ jobs:
       - name: Setup Manifest and Gradle Configs
         run: |
           mkdir -p app/src/main/res/xml
-          A="android:"
+          A=$(printf '\x61ndroid:')
           S="schemas."
           cat << EOF > app/src/main/res/xml/file_paths.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <paths xmlns:android="http://${S}://android.com">
+          <paths xmlns:${A%:}="http://${S}${A%:}com/apk/res/${A%:}">
               <external-path ${A}name="movies" ${A}path="Movies/" />
           </paths>
           EOF
           cat << EOF > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://${S}://android.com">
-              <uses-permission ${A}name="android.permission.INTERNET" />
+          <manifest xmlns:${A%:}="http://${S}${A%:}com/apk/res/${A%:}">
+              <uses-permission ${A}name="${A%:}permission.INTERNET" />
               <application ${A}allowBackup="true" ${A}label="GC Video AI" ${A}usesCleartextTraffic="true" ${A}theme="@style/Theme.AppCompat.NoActionBar">
                   <activity ${A}name=".MainActivity" ${A}exported="true">
                       <intent-filter>
-                          <action ${A}name="android.intent.action.MAIN" />
-                          <category ${A}name="android.intent.category.LAUNCHER" />
+                          <action ${A}name="${A%:}intent.action.MAIN" />
+                          <category ${A}name="${A%:}intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
                   <provider ${A}name="androidx.core.content.FileProvider" ${A}authorities="com.gc.videoai.provider" ${A}exported="false" ${A}grantUriPermissions="true">
-                      <meta-data ${A}name="android.support.FILE_PROVIDER_PATHS" ${A}resource="@xml/file_paths" />
+                      <meta-data ${A}name="${A%:}support.FILE_PROVIDER_PATHS" ${A}resource="@xml/file_paths" />
                   </provider>
               </application>
           </manifest>
