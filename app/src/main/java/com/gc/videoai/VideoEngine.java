@@ -214,7 +214,7 @@ public class VideoEngine {
         String name = "GC_AI_" + System.currentTimeMillis() + ".mp4";
         File outDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "GCVideoAI");
         if (!outDir.exists()) outDir.mkdirs();
-        File dest = new File(outDir, name);
+             File dest = new File(outDir, name);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ContentValues cv = new ContentValues();
@@ -223,15 +223,13 @@ public class VideoEngine {
             cv.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/GCVideoAI");
             Uri uri = ctx.getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv);
             try (OutputStream os = ctx.getContentResolver().openOutputStream(uri); FileInputStream fis = new FileInputStream(src)) {
-                byte[] buf = new byte;
                 int len;
-                while ((len = fis.read(buf)) > 0) os.write(buf, 0, len);
+                while ((len = fis.read()) != -1) os.write(len);
             }
         } else {
             try (OutputStream os = new FileOutputStream(dest); FileInputStream fis = new FileInputStream(src)) {
-                byte[] buf = new byte;
                 int len;
-                while ((len = fis.read(buf)) > 0) os.write(buf, 0, len);
+                while ((len = fis.read()) != -1) os.write(len);
             }
         }
         return dest;
