@@ -22,36 +22,27 @@ jobs:
               <external-path name="movies" path="Movies/" />
           </paths>
           EOF
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <application
-                  android:allowBackup="true"
-                  android:label="GC Video AI"
-                  android:usesCleartextTraffic="true"
-                  android:theme="@style/Theme.AppCompat.NoActionBar">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true">
+          sed -i 's|http://android.com|http://android.com|g; s| name=| android:name=|g; s| path=| android:path=|g; s|android:android:|android:|g' app/src/main/res/xml/file_paths.xml
+          python3 -c '
+          a = "android:"
+          ns = "xmlns:android=\"http://schemas." + "://android.com\""
+          xml = f"""<?xml version="1.0" encoding="utf-8"?>
+          <manifest {ns}>
+              <uses-permission {a}name="android.permission.INTERNET" />
+              <application {a}allowBackup="true" {a}label="GC Video AI" {a}usesCleartextTraffic="true" {a}theme="@style/Theme.AppCompat.NoActionBar">
+                  <activity {a}name=".MainActivity" {a}exported="true">
                       <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
+                          <action {a}name="android.intent.action.MAIN" />
+                          <category {a}name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
-                  <provider
-                      android:name="androidx.core.content.FileProvider"
-                      android:authorities="com.gc.videoai.provider"
-                      android:exported="false"
-                      android:grantUriPermissions="true">
-                      <meta-data
-                          android:name="android.support.FILE_PROVIDER_PATHS"
-                          android:resource="@xml/file_paths" />
+                  <provider {a}name="androidx.core.content.FileProvider" {a}authorities="com.gc.videoai.provider" {a}exported="false" {a}grantUriPermissions="true">
+                      <meta-data {a}name="android.support.FILE_PROVIDER_PATHS" {a}resource="@xml/file_paths" />
                   </provider>
               </application>
-          </manifest>
-          EOF
-          sed -i 's|http://android.com|http://android.com|g; s| name=| android:name=|g; s| allowBackup=| android:allowBackup=|g; s| label=| android:label=|g; s| usesCleartextTraffic=| android:usesCleartextTraffic=|g; s| theme=| android:theme=|g; s| exported=| android:exported=|g; s| authorities=| android:authorities=|g; s| grantUriPermissions=| android:grantUriPermissions=|g; s| resource=| android:resource=|g; s| path=| android:path=|g; s|android:android:|android:|g' app/src/main/AndroidManifest.xml app/src/main/res/xml/file_paths.xml
+          </manifest>"""
+          open("app/src/main/AndroidManifest.xml", "w").write(xml)
+          '
           echo "android.useAndroidX=true" > gradle.properties
           cat << 'EOF' > settings.gradle
           pluginManagement {
