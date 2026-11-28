@@ -163,14 +163,8 @@ public class MainActivity extends AppCompatActivity {
             }).start();
         });
 
-        btnOpen.setOnClickListener(v -> {
-            if (lastVideoFile != null && lastVideoFile.exists()) {
-                Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".provider", lastVideoFile);
-                Intent intent = new Intent(Intent.ACTION_VIEW);
-                intent.setDataAndType(uri, "video/mp4");
-                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                startActivity(Intent.createChooser(intent, "Play Video"));
-            }
+              btnOpen.setOnClickListener(v -> {
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setType("video/*");
+            startActivity(Intent.createChooser(intent, "Open Gallery / Video Player"));
         });
-    }
-}
