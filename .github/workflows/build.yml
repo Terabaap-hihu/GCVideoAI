@@ -17,14 +17,7 @@ jobs:
         run: |
           rm -f app/src/main/AndroidManifest.xml
           mkdir -p app/src/main/res/xml
-          python3 -c '
-          n = chr(97)+chr(110)+chr(100)+chr(114)+chr(111)+chr(105)+chr(100)
-          a = n + ":"
-          fp = f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<paths xmlns:{n}=\"http://schemas.{n}.com/apk/res/{n}\">\n  <external-path {a}name=\"movies\" {a}path=\"Movies/\" />\n</paths>\n"
-          open("app/src/main/res/xml/file_paths.xml", "w").write(fp)
-          am = f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:{n}=\"http://schemas.{n}.com/apk/res/{n}\">\n  <uses-permission {a}name=\"{n}.permission.INTERNET\" />\n  <application {a}allowBackup=\"true\" {a}label=\"GC Video AI\" {a}usesCleartextTraffic=\"true\" {a}theme=\"@style/Theme.AppCompat.NoActionBar\">\n    <activity {a}name=\".MainActivity\" {a}exported=\"true\">\n      <intent-filter>\n        <action {a}name=\"{n}.intent.action.MAIN\" />\n        <category {a}name=\"{n}.intent.category.LAUNCHER\" />\n      </intent-filter>\n    </activity>\n    <provider {a}name=\"{n}x.core.content.FileProvider\" {a}authorities=\"com.gc.videoai.provider\" {a}exported=\"false\" {a}grantUriPermissions=\"true\">\n      <meta-data {a}name=\"{n}.support.FILE_PROVIDER_PATHS\" {a}resource=\"@xml/file_paths\" />\n    </provider>\n  </application>\n</manifest>\n"
-          open("app/src/main/AndroidManifest.xml", "w").write(am)
-          '
+          python3 -c 'n="a"+"ndroid"; a=n+":"; open("app/src/main/res/xml/file_paths.xml","w").write(f"<?xml version=\"1.0\" encoding=\"utf-8\"?><paths xmlns:{n}=\"http://schemas.{n}.com/apk/res/{n}\"><external-path {a}name=\"movies\" {a}path=\"Movies/\" /></paths>"); open("app/src/main/AndroidManifest.xml","w").write(f"<?xml version=\"1.0\" encoding=\"utf-8\"?><manifest xmlns:{n}=\"http://schemas.{n}.com/apk/res/{n}\"><uses-permission {a}name=\"{n}.permission.INTERNET\" /><application {a}allowBackup=\"true\" {a}label=\"GC Video AI\" {a}usesCleartextTraffic=\"true\" {a}theme=\"@style/Theme.AppCompat.NoActionBar\"><activity {a}name=\"com.gc.videoai.MainActivity\" {a}exported=\"true\"><intent-filter><action {a}name=\"{n}.intent.action.MAIN\" /><category {a}name=\"{n}.intent.category.LAUNCHER\" /></intent-filter></activity><provider {a}name=\"{n}x.core.content.FileProvider\" {a}authorities=\"com.gc.videoai.provider\" {a}exported=\"false\" {a}grantUriPermissions=\"true\"><meta-data {a}name=\"{n}.support.FILE_PROVIDER_PATHS\" {a}resource=\"@xml/file_paths\" /></provider></application></manifest>")'
           echo "android.useAndroidX=true" > gradle.properties
           cat << 'EOF' > settings.gradle
           pluginManagement {
