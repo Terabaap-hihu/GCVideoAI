@@ -51,7 +51,7 @@ jobs:
               </application>
           </manifest>
           EOF
-          sed -i 's/http:\/\/android\.com/http:\/\/://android.com; s/ name=/ android:name=/g; s/ allowBackup=/ android:allowBackup=/g; s/ label=/ android:label=/g; s/ usesCleartextTraffic=/ android:usesCleartextTraffic=/g; s/ theme=/ android:theme=/g; s/ exported=/ android:exported=/g; s/ authorities=/ android:authorities=/g; s/ grantUriPermissions=/ android:grantUriPermissions=/g; s/ resource=/ android:resource=/g; s/ path=/ android:path=/g; s/android:android:/android:/g' app/src/main/AndroidManifest.xml app/src/main/res/xml/file_paths.xml
+          sed -i 's|http://android.com|http://android.com|g; s| name=| android:name=|g; s| allowBackup=| android:allowBackup=|g; s| label=| android:label=|g; s| usesCleartextTraffic=| android:usesCleartextTraffic=|g; s| theme=| android:theme=|g; s| exported=| android:exported=|g; s| authorities=| android:authorities=|g; s| grantUriPermissions=| android:grantUriPermissions=|g; s| resource=| android:resource=|g; s| path=| android:path=|g; s|android:android:|android:|g' app/src/main/AndroidManifest.xml app/src/main/res/xml/file_paths.xml
           echo "android.useAndroidX=true" > gradle.properties
           cat << 'EOF' > settings.gradle
           pluginManagement {
