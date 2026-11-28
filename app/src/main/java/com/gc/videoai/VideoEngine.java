@@ -132,7 +132,7 @@ public class VideoEngine {
                     String disp = line.length() > 45 ? line.substring(0, 42) + "..." : line;
                     canvas.drawText(disp, width / 2f, boxTop + 58, textPaint);
 
-                    byte[] yuv = getI420(width, height, frameBmp);
+                   byte[] yuv = VideoHelper.getI420(width, height, frameBmp);
                     int inIdx = encoder.dequeueInputBuffer(10000);
                     if (inIdx >= 0) {
                         ByteBuffer inBuf = encoder.getInputBuffer(inIdx);
@@ -175,7 +175,7 @@ public class VideoEngine {
             tts.shutdown();
 
             cb.onProgress(95, "Gallery mein save ho raha hai...");
-            File saved = saveToMovies(ctx, tempVideo);
+           File saved = VideoHelper.saveToMovies(ctx, tempVideo);
             cb.onProgress(100, "Complete!");
             cb.onComplete(saved);
         } catch (Exception e) {
@@ -208,55 +208,5 @@ public class VideoEngine {
         p.setShader(new LinearGradient(0, 0, w, h, cols[idx % 3][0], cols[idx % 3][1], Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
         return b;
-    }
-
-    private static File saveToMovies(Context ctx, File src) throws Exception {
-        String name = "GC_AI_" + System.currentTimeMillis() + ".mp4";
-        File outDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "GCVideoAI");
-        if (!outDir.exists()) outDir.mkdirs();
-             File dest = new File(outDir, name);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ContentValues cv = new ContentValues();
-            cv.put(MediaStore.Video.Media.DISPLAY_NAME, name);
-            cv.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
-            cv.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/GCVideoAI");
-            Uri uri = ctx.getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv);
-            try (OutputStream os = ctx.getContentResolver().openOutputStream(uri); FileInputStream fis = new FileInputStream(src)) {
-                int len;
-                while ((len = fis.read()) != -1) os.write(len);
-            }
-        } else {
-            try (OutputStream os = new FileOutputStream(dest); FileInputStream fis = new FileInputStream(src)) {
-                int len;
-                while ((len = fis.read()) != -1) os.write(len);
-            }
-        }
-        return dest;
-    }
-
-    private static byte[] getI420(int width, int height, Bitmap scaled) {
-        int[] argb = new int[width * height];
-        scaled.getPixels(argb, 0, width, 0, 0, width, height);
-        int frameSize = width * height;
-        byte[] yuv = new byte[frameSize * 3 / 2];
-        int yIndex = 0, uIndex = frameSize, vIndex = frameSize + (frameSize / 4), index = 0;
-        for (int j = 0; j < height; j++) {
-            for (int i = 0; i < width; i++) {
-                int R = (argb[index] & 0xff0000) >> 16;
-                int G = (argb[index] & 0xff00) >> 8;
-                int B = (argb[index] & 0xff);
-                int Y = ((66 * R + 129 * G + 25 * B + 128) >> 8) + 16;
-                yuv[yIndex++] = (byte) Math.max(0, Math.min(255, Y));
-                if (j % 2 == 0 && index % 2 == 0) {
-                    int U = ((-38 * R - 74 * G + 112 * B + 128) >> 8) + 128;
-                    int V = ((112 * R - 94 * G - 18 * B + 128) >> 8) + 128;
-                    yuv[uIndex++] = (byte) Math.max(0, Math.min(255, U));
-                    yuv[vIndex++] = (byte) Math.max(0, Math.min(255, V));
-                }
-                index++;
-            }
-        }
-        return yuv;
     }
 }
