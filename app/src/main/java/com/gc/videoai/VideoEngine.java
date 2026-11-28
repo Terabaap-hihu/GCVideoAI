@@ -6,10 +6,13 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
+import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.net.Uri;
@@ -52,9 +55,9 @@ public class VideoEngine {
                 return;
             }
 
-            int width = isShorts ? 720 : 1280;
-            int height = isShorts ? 1280 : 720;
-            int fps = 24;
+            int width = isShorts ? 540 : 960;
+            int height = isShorts ? 960 : 540;
+            int fps = 20;
 
             cb.onProgress(5, "AI Voice Engine tayyar ho raha hai...");
             CountDownLatch ttsInit = new CountDownLatch(1);
@@ -64,12 +67,12 @@ public class VideoEngine {
             TextToSpeech tts = ttsHolder[0];
             tts.setLanguage(isHindi ? new Locale("hi", "IN") : Locale.US);
 
-            File tempVideo = new File(ctx.getCacheDir(), "gc_temp_" + System.currentTimeMillis() + ".mp4");
+            File tempVideo = new File(ctx.getCacheDir(), "gc_vid_" + System.currentTimeMillis() + ".mp4");
             MediaMuxer muxer = new MediaMuxer(tempVideo.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
 
             MediaFormat format = MediaFormat.createVideoFormat("video/avc", width, height);
-            format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
-            format.setInteger(MediaFormat.KEY_BIT_RATE, 2500000);
+            format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar);
+            format.setInteger(MediaFormat.KEY_BIT_RATE, 2000000);
             format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
             format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
 
@@ -84,12 +87,12 @@ public class VideoEngine {
 
             Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             textPaint.setColor(Color.WHITE);
-            textPaint.setTextSize(isShorts ? 42f : 38f);
+            textPaint.setTextSize(isShorts ? 34f : 32f);
             textPaint.setTextAlign(Paint.Align.CENTER);
             textPaint.setShadowLayer(6f, 2f, 2f, Color.BLACK);
 
             Paint bgPaint = new Paint();
-            bgPaint.setColor(Color.argb(150, 0, 0, 0));
+            bgPaint.setColor(Color.argb(170, 0, 0, 0));
 
             for (int i = 0; i < scenes.size(); i++) {
                 String line = scenes.get(i);
@@ -106,32 +109,30 @@ public class VideoEngine {
                 tts.synthesizeToFile(line, null, wavFile, "utt_" + i);
                 speakLatch.await(15, TimeUnit.SECONDS);
 
-                double sec = wavFile.exists() && wavFile.length() > 1000 ? Math.max(2.5, (wavFile.length() / 32000.0)) : 4.0;
+                double sec = wavFile.exists() && wavFile.length() > 1000 ? Math.max(3.0, (wavFile.length() / 32000.0)) : 4.0;
                 int totalFrames = (int) (sec * fps);
 
                 Bitmap bmp = fetchAiImage(line, width, height);
+                if (bmp == null) bmp = createFallbackBg(width, height, i);
+
                 Bitmap frameBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(frameBmp);
 
                 for (int f = 0; f < totalFrames; f++) {
                     float progress = f / (float) totalFrames;
-                    float scale = 1.0f + (0.12f * progress);
-                    canvas.drawColor(Color.BLACK);
+                    float scale = 1.0f + (0.10f * progress);
+                    int sw = (int) (width * scale);
+                    int sh = (int) (height * scale);
+                    int left = (width - sw) / 2;
+                    int top = (height - sh) / 2;
+                    canvas.drawBitmap(bmp, null, new Rect(left, top, left + sw, top + sh), null);
 
-                    if (bmp != null) {
-                        int sw = (int) (width * scale);
-                        int sh = (int) (height * scale);
-                        int left = (width - sw) / 2;
-                        int top = (height - sh) / 2;
-                        canvas.drawBitmap(bmp, null, new Rect(left, top, left + sw, top + sh), null);
-                    }
+                    float boxTop = height - (isShorts ? 220 : 130);
+                    canvas.drawRect(30, boxTop, width - 30, boxTop + 95, bgPaint);
+                    String disp = line.length() > 45 ? line.substring(0, 42) + "..." : line;
+                    canvas.drawText(disp, width / 2f, boxTop + 58, textPaint);
 
-                    float boxTop = height - (isShorts ? 260 : 150);
-                    canvas.drawRect(40, boxTop, width - 40, boxTop + 110, bgPaint);
-                    String disp = line.length() > 55 ? line.substring(0, 52) + "..." : line;
-                    canvas.drawText(disp, width / 2f, boxTop + 68, textPaint);
-
-                    byte[] yuv = getNV12(width, height, frameBmp);
+                    byte[] yuv = getI420(width, height, frameBmp);
                     int inIdx = encoder.dequeueInputBuffer(10000);
                     if (inIdx >= 0) {
                         ByteBuffer inBuf = encoder.getInputBuffer(inIdx);
@@ -159,7 +160,7 @@ public class VideoEngine {
                         outIdx = encoder.dequeueOutputBuffer(bufferInfo, 0);
                     }
                 }
-                if (bmp != null) bmp.recycle();
+                bmp.recycle();
                 frameBmp.recycle();
             }
 
@@ -184,66 +185,32 @@ public class VideoEngine {
 
     private static Bitmap fetchAiImage(String prompt, int w, int h) {
         try {
-            String enc = URLEncoder.encode(prompt + ", cinematic, high quality, 4k", "UTF-8");
-           String urlStr = "https://pollinations.ai" + enc + "?width=" + w + "&height=" + h + "&nologo=true";
+            String enc = URLEncoder.encode(prompt + ", realistic cinematic scene, vibrant colors", "UTF-8");
+            String urlStr = "https://pollinations.ai" + enc + "?width=" + w + "&height=" + h + "&nologo=true";
             HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
             conn.setConnectTimeout(15000);
-            conn.setReadTimeout(20000);
-            InputStream is = conn.getInputStream();
-            return BitmapFactory.decodeStream(is);
-        } catch (Exception e) {
-            return null;
-        }
+            conn.setReadTimeout(25000);
+            if (conn.getResponseCode() == 200) {
+                InputStream is = conn.getInputStream();
+                Bitmap raw = BitmapFactory.decodeStream(is);
+                if (raw != null) return Bitmap.createScaledBitmap(raw, w, h, true);
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private static Bitmap createFallbackBg(int w, int h, int idx) {
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        int[][] cols = {{0xFF0F2027, 0xFF2C5364}, {0xFF1A2980, 0xFF26D0CE}, {0xFF42275A, 0xFF734B6D}};
+        Paint p = new Paint();
+        p.setShader(new LinearGradient(0, 0, w, h, cols[idx % 3][0], cols[idx % 3][1], Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, h, p);
+        return b;
     }
 
     private static File saveToMovies(Context ctx, File src) throws Exception {
         String name = "GC_AI_" + System.currentTimeMillis() + ".mp4";
         File outDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "GCVideoAI");
         if (!outDir.exists()) outDir.mkdirs();
-        File dest = new File(outDir, name);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ContentValues cv = new ContentValues();
-            cv.put(MediaStore.Video.Media.DISPLAY_NAME, name);
-            cv.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
-            cv.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/GCVideoAI");
-            Uri uri = ctx.getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv);
-            try (OutputStream os = ctx.getContentResolver().openOutputStream(uri); FileInputStream fis = new FileInputStream(src)) {
-                byte[] buf = new byte[8192];
-                int len;
-                             while ((len = fis.read(buf)) > 0) os.write(buf, 0, len);
-         }
-     } else {
-         try (OutputStream os = new FileOutputStream(dest); FileInputStream fis = new FileInputStream(src)) {
-            byte[] buf = new byte[8192];
-             int len;
-             while ((len = fis.read(buf)) > 0) os.write(buf, 0, len);
-         }
-     }
-     return dest;
- }
-
- private static byte[] getNV12(int width, int height, Bitmap scaled) {
-     int[] argb = new int[width * height];
-     scaled.getPixels(argb, 0, width, 0, 0, width, height);
-     byte[] yuv = new byte[width * height * 3 / 2];
-     int yIndex = 0, uvIndex = width * height, index = 0;
-     for (int j = 0; j < height; j++) {
-         for (int i = 0; i < width; i++) {
-             int R = (argb[index] & 0xff0000) >> 16;
-             int G = (argb[index] & 0xff00) >> 8;
-             int B = (argb[index] & 0xff);
-             int Y = ((66 * R + 129 * G + 25 * B + 128) >> 8) + 16;
-             yuv[yIndex++] = (byte) Math.max(0, Math.min(255, Y));
-             if (j % 2 == 0 && index % 2 == 0) {
-                 int U = ((-38 * R - 74 * G + 112 * B + 128) >> 8) + 128;
-                 int V = ((112 * R - 94 * G - 18 * B + 128) >> 8) + 128;
-                 yuv[uvIndex++] = (byte) Math.max(0, Math.min(255, U));
-                 yuv[uvIndex++] = (byte) Math.max(0, Math.min(255, V));
-             }
-             index++;
-         }
-     }
-     return yuv;
- }}
-
