@@ -18,7 +18,7 @@ jobs:
           mkdir -p app/src/main/res/xml
           cat << 'EOF' > app/src/main/res/xml/file_paths.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <paths>
+          <paths xmlns:android="http://android.com">
               <external-path name="movies" path="Movies/" />
           </paths>
           EOF
