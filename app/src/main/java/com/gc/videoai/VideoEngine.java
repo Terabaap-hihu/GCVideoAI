@@ -20,6 +20,7 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -95,7 +96,6 @@ public class VideoEngine {
                 int basePct = 10 + (int) ((i / (float) scenes.size()) * 80);
                 cb.onProgress(basePct, "Scene " + (i + 1) + "/" + scenes.size() + ": AI Photo aur Voice ban rahi hai...");
 
-                // 1. Generate Voice to get exact scene duration
                 File wavFile = new File(ctx.getCacheDir(), "voice_" + i + ".wav");
                 CountDownLatch speakLatch = new CountDownLatch(1);
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
@@ -106,20 +106,16 @@ public class VideoEngine {
                 tts.synthesizeToFile(line, null, wavFile, "utt_" + i);
                 speakLatch.await(15, TimeUnit.SECONDS);
 
-                // Estimate duration from WAV size (16kHz/22kHz mono 16-bit ~ 32KB-44KB/sec) or fallback 4s
                 double sec = wavFile.exists() && wavFile.length() > 1000 ? Math.max(2.5, (wavFile.length() / 32000.0)) : 4.0;
                 int totalFrames = (int) (sec * fps);
 
-                // 2. Fetch Free AI Image from Pollinations.ai
                 Bitmap bmp = fetchAiImage(line, width, height);
-
-                // 3. Render Frames with Smooth Zoom + Subtitles
                 Bitmap frameBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(frameBmp);
 
                 for (int f = 0; f < totalFrames; f++) {
                     float progress = f / (float) totalFrames;
-                    float scale = 1.0f + (0.12f * progress); // Smooth 12% Zoom-in
+                    float scale = 1.0f + (0.12f * progress);
                     canvas.drawColor(Color.BLACK);
 
                     if (bmp != null) {
@@ -130,7 +126,6 @@ public class VideoEngine {
                         canvas.drawBitmap(bmp, null, new Rect(left, top, left + sw, top + sh), null);
                     }
 
-                    // Draw Subtitle Bar
                     float boxTop = height - (isShorts ? 260 : 150);
                     canvas.drawRect(40, boxTop, width - 40, boxTop + 110, bgPaint);
                     String disp = line.length() > 55 ? line.substring(0, 52) + "..." : line;
@@ -168,7 +163,6 @@ public class VideoEngine {
                 frameBmp.recycle();
             }
 
-            // Signal End of Stream
             int inIdx = encoder.dequeueInputBuffer(10000);
             if (inIdx >= 0) encoder.queueInputBuffer(inIdx, 0, 0, ptsUsec, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
             encoder.stop();
@@ -212,3 +206,8 @@ public class VideoEngine {
             ContentValues cv = new ContentValues();
             cv.put(MediaStore.Video.Media.DISPLAY_NAME, name);
             cv.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+            cv.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/GCVideoAI");
+            Uri uri = ctx.getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv);
+            try (OutputStream os = ctx.getContentResolver().openOutputStream(uri); FileInputStream fis = new FileInputStream(src)) {
+                byte[] buf = new byte[8192];
+                int len;
