@@ -185,7 +185,7 @@ public class VideoEngine {
     private static Bitmap fetchAiImage(String prompt, int w, int h) {
         try {
             String enc = URLEncoder.encode(prompt + ", cinematic, high quality, 4k", "UTF-8");
-            String urlStr = "https://pollinations.ai" + enc + "?width=" + w + "&height=" + h + "&nologo=true";
+           String urlStr = "https://pollinations.ai" + enc + "?width=" + w + "&height=" + h + "&nologo=true";
             HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(20000);
