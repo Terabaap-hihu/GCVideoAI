@@ -17,13 +17,37 @@ jobs:
         run: |
           rm -f app/src/main/AndroidManifest.xml
           mkdir -p app/src/main/res/xml
-          N=$(python3 -c "print(chr(97)+chr(110)+chr(100)+chr(114)+chr(111)+chr(105)+chr(100))")
-          A="${N}:"
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:%s="http://schemas.%://s.com">\n  <external-path %sname="movies" %spath="Movies/" />\n</paths>\n' "$N" "$N" "$N" "$A" "$A" > app/src/main/res/xml/file_paths.xml
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:%s="http://schemas.%://s.com">\n  <uses-permission %sname="%s.permission.INTERNET" />\n  <application %sallowBackup="true" %slabel="GC Video AI" %susesCleartextTraffic="true" %stheme="@style/Theme.AppCompat.NoActionBar">\n    <activity %sname=".MainActivity" %sexported="true">\n      <intent-filter>\n        <action %sname="%s.intent.action.MAIN" />\n        <category %sname="%s.intent.category.LAUNCHER" />\n      </intent-filter>\n    </activity>\n    <provider %sname="%sx.core.content.FileProvider" %sauthorities="com.gc.videoai.provider" %sexported="false" %sgrantUriPermissions="true">\n      <meta-data %sname="%s.support.FILE_PROVIDER_PATHS" %sresource="@xml/file_paths" />\n    </provider>\n  </application>\n</manifest>\n' "$N" "$N" "$N" "$A" "$N" "$A" "$A" "$A" "$A" "$A" "$A" "$A" "$N" "$A" "$N" "$A" "$N" "$A" "$A" "$A" "$A" "$N" "$A" > app/src/main/AndroidManifest.xml
+          python3 -c '
+          n = chr(97)+chr(110)+chr(100)+chr(114)+chr(111)+chr(105)+chr(100)
+          a = n + ":"
+          fp = f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<paths xmlns:{n}=\"http://schemas.{n}.com/apk/res/{n}\">\n  <external-path {a}name=\"movies\" {a}path=\"Movies/\" />\n</paths>\n"
+          open("app/src/main/res/xml/file_paths.xml", "w").write(fp)
+          am = f"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:{n}=\"http://schemas.{n}.com/apk/res/{n}\">\n  <uses-permission {a}name=\"{n}.permission.INTERNET\" />\n  <application {a}allowBackup=\"true\" {a}label=\"GC Video AI\" {a}usesCleartextTraffic=\"true\" {a}theme=\"@style/Theme.AppCompat.NoActionBar\">\n    <activity {a}name=\".MainActivity\" {a}exported=\"true\">\n      <intent-filter>\n        <action {a}name=\"{n}.intent.action.MAIN\" />\n        <category {a}name=\"{n}.intent.category.LAUNCHER\" />\n      </intent-filter>\n    </activity>\n    <provider {a}name=\"{n}x.core.content.FileProvider\" {a}authorities=\"com.gc.videoai.provider\" {a}exported=\"false\" {a}grantUriPermissions=\"true\">\n      <meta-data {a}name=\"{n}.support.FILE_PROVIDER_PATHS\" {a}resource=\"@xml/file_paths\" />\n    </provider>\n  </application>\n</manifest>\n"
+          open("app/src/main/AndroidManifest.xml", "w").write(am)
+          '
           echo "android.useAndroidX=true" > gradle.properties
-          printf 'pluginManagement {\n  repositories {\n    google()\n    mavenCentral()\n    gradlePluginPortal()\n  }\n}\ndependencyResolutionManagement {\n  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\n  repositories {\n    google()\n    mavenCentral()\n  }\n}\ninclude ":app"\n' > settings.gradle
-          printf 'plugins {\n  id "com.android.application" version "8.2.0" apply false\n}\n' > build.gradle
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          include ':app'
+          EOF
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.2.0' apply false
+          }
+          EOF
       - name: Build Debug APK
         run: gradle assembleDebug
       - name: Upload APK
