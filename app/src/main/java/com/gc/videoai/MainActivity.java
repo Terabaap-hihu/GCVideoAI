@@ -168,3 +168,5 @@ public class MainActivity extends AppCompatActivity {
             intent.setType("video/*");
             startActivity(Intent.createChooser(intent, "Open Gallery / Video Player"));
         });
+    }
+}
