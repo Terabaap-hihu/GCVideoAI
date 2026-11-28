@@ -215,7 +215,7 @@ public class VideoEngine {
          }
      } else {
          try (OutputStream os = new FileOutputStream(dest); FileInputStream fis = new FileInputStream(src)) {
-             byte[] buf = new byte;
+            byte[] buf = new byte[8192];
              int len;
              while ((len = fis.read(buf)) > 0) os.write(buf, 0, len);
          }
@@ -245,5 +245,5 @@ public class VideoEngine {
          }
      }
      return yuv;
- }
+ }}
 
