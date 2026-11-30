@@ -183,10 +183,11 @@ public class VideoEngine {
         }
     }
 
-    private static Bitmap fetchAiImage(String prompt, int w, int h) {
+      private static Bitmap fetchAiImage(String prompt, int w, int h) {
         try {
             String enc = URLEncoder.encode(prompt + ", realistic cinematic scene, vibrant colors", "UTF-8");
-            String urlStr = "https://pollinations.ai" + enc + "?width=" + w + "&height=" + h + "&nologo=true";
+            int seed = (int) (Math.random() * 100000);
+            String urlStr = "https://pollinations.ai" + enc + "?width=" + w + "&height=" + h + "&seed=" + seed + "&nologo=true";
             HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
             conn.setRequestProperty("User-Agent", "Mozilla/5.0");
             conn.setConnectTimeout(15000);
@@ -194,11 +195,15 @@ public class VideoEngine {
             if (conn.getResponseCode() == 200) {
                 InputStream is = conn.getInputStream();
                 Bitmap raw = BitmapFactory.decodeStream(is);
+                is.close();
                 if (raw != null) return Bitmap.createScaledBitmap(raw, w, h, true);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
         return null;
     }
+
 
     private static Bitmap createFallbackBg(int w, int h, int idx) {
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
