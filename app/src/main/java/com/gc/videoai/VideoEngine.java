@@ -318,13 +318,15 @@ public class VideoEngine {
         } catch (Exception e) { return false; }
     }
 
-    private static Bitmap createFallbackBg(int w, int h, int idx) {
+        private static Bitmap createFallbackBg(int w, int h, int idx) {
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
-        int[][] cols = {{0xFF0F2027, 0xFF2C5364}, {0xFF1A2980, 0xFF26D0CE}, {0xFF42275A, 0xFF734B6D}};
+        int[] c1 = {0xFF0F2027, 0xFF1A2980, 0xFF42275A};
+        int[] c2 = {0xFF2C5364, 0xFF26D0CE, 0xFF734B6D};
         Paint p = new Paint();
-        p.setShader(new LinearGradient(0, 0, w, h, cols[idx % 3], cols[idx % 3], Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(0, 0, w, h, c1[idx % 3], c2[idx % 3], Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
         return b;
     }
+
 }
