@@ -401,3 +401,92 @@ public class VideoEngine {
                     int outIdx = audioEncoder.dequeueOutputBuffer(aInfo, 0);
                     while (outIdx >= 0) {
                         if (!muxerStarted) {
+                                outAudioTrack = muxer.addTrack(audioEncoder.getOutputFormat());
+                                muxer.start();
+                                muxerStarted = true;
+                            }
+                            ByteBuffer outBuf = audioEncoder.getOutputBuffer(outIdx);
+                            if ((aInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && aInfo.size > 0) {
+                                outBuf.position(aInfo.offset);
+                                outBuf.limit(aInfo.offset + aInfo.size);
+                                muxer.writeSampleData(outAudioTrack, outBuf, aInfo);
+                            }
+                            audioEncoder.releaseOutputBuffer(outIdx, false);
+                            outIdx = audioEncoder.dequeueOutputBuffer(aInfo, 0);
+                        }
+                    }
+                    fis.close();
+                }
+
+                byte[] silence = new byte[1024];
+                while (writtenBytes < targetBytes) {
+                    int toWrite = (int) Math.min(silence.length, targetBytes - writtenBytes);
+                    int inIdx = audioEncoder.dequeueInputBuffer(10000);
+                    if (inIdx >= 0) {
+                        ByteBuffer inBuf = audioEncoder.getInputBuffer(inIdx);
+                        inBuf.clear();
+                        inBuf.put(silence, 0, toWrite);
+                        audioEncoder.queueInputBuffer(inIdx, 0, toWrite, audioPtsUs, 0);
+                        audioPtsUs += (long) ((toWrite / 2.0) * 1000000.0 / sampleRate);
+                        writtenBytes += toWrite;
+                    }
+                    int outIdx = audioEncoder.dequeueOutputBuffer(aInfo, 0);
+                    while (outIdx >= 0) {
+                        if (!muxerStarted) {
+                            outAudioTrack = muxer.addTrack(audioEncoder.getOutputFormat());
+                            muxer.start();
+                            muxerStarted = true;
+                        }
+                        ByteBuffer outBuf = audioEncoder.getOutputBuffer(outIdx);
+                        if ((aInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && aInfo.size > 0) {
+                            outBuf.position(aInfo.offset);
+                            outBuf.limit(aInfo.offset + aInfo.size);
+                            muxer.writeSampleData(outAudioTrack, outBuf, aInfo);
+                        }
+                        audioEncoder.releaseOutputBuffer(outIdx, false);
+                        outIdx = audioEncoder.dequeueOutputBuffer(aInfo, 0);
+                    }
+                }
+            }
+
+            int inIdx = audioEncoder.dequeueInputBuffer(10000);
+            if (inIdx >= 0) audioEncoder.queueInputBuffer(inIdx, 0, 0, audioPtsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+            audioEncoder.stop();
+            audioEncoder.release();
+
+            if (!muxerStarted) return false;
+
+            ByteBuffer vBuf = ByteBuffer.allocate(512 * 1024);
+            MediaCodec.BufferInfo vInfo = new MediaCodec.BufferInfo();
+            while (true) {
+                int sampleSize = videoExtractor.readSampleData(vBuf, 0);
+                if (sampleSize < 0) break;
+                vInfo.offset = 0;
+                vInfo.size = sampleSize;
+                vInfo.presentationTimeUs = videoExtractor.getSampleTime();
+                vInfo.flags = videoExtractor.getSampleFlags();
+                muxer.writeSampleData(outVideoTrack, vBuf, vInfo);
+                videoExtractor.advance();
+            }
+
+            videoExtractor.release();
+            muxer.stop();
+            muxer.release();
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    private static Bitmap createFallbackBg(int w, int h, int idx) {
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        int[][] cols = {{0xFF0F2027, 0xFF2C5364}, {0xFF1A2980, 0xFF26D0CE}, {0xFF42275A, 0xFF734B6D}};
+        int[] pair = cols[idx % cols.length];
+        Paint p = new Paint();
+        p.setShader(new LinearGradient(0, 0, w, h, pair, pair, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, h, p);
+        return b;
+    }
+}
