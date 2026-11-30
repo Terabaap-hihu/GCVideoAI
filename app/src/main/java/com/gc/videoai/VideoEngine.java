@@ -178,58 +178,66 @@ public class VideoEngine {
         }
     }
 
-    private static String getKeywords(String line) {
-        String s = line.toLowerCase();
-        if (s.contains("raja") || s.contains("king")) return "indian royal king palace";
-        if (s.contains("rani") || s.contains("queen")) return "indian royal queen palace";
-        if (s.contains("mahal") || s.contains("palace")) return "royal palace fort";
-        if (s.contains("jungle") || s.contains("forest")) return "dense green forest";
-        if (s.contains("shikar") || s.contains("sikar")) return "forest horse rider";
-        if (s.contains("gaon") || s.contains("village")) return "indian village nature";
-        if (s.contains("pyar") || s.contains("love")) return "romantic couple sunset";
-        String clean = s.replaceAll("[^a-zA-Z0-9 ]", "").trim();
-        return clean.isEmpty() ? "scenic nature landscape" : clean;
-    }
-
-    private static Bitmap fetchFreeImage(String prompt, int w, int h, int idx) {
+      private static Bitmap fetchFreeImage(String prompt, int w, int h, int idx) {
         String q = getKeywords(prompt);
+        // 1. Wikipedia PageImages API (Fast & Reliable)
         try {
-            String wiki = "https://wikimedia.org"
-                    + URLEncoder.encode(q, "UTF-8") + "&gsrnamespace=6&gsrlimit=5&prop=imageinfo&iiprop=url&iiurlwidth=800&format=json";
-            HttpURLConnection c = (HttpURLConnection) new URL(wiki).openConnection();
-            c.setRequestProperty("User-Agent", "GCVideoAI/1.0");
+            String api = "https://wikipedia.org"
+                    + URLEncoder.encode(q, "UTF-8")
+                    + "&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=800&format=json";
+            HttpURLConnection c = (HttpURLConnection) new URL(api).openConnection();
+            c.setRequestProperty("User-Agent", "GCVideoAI/1.0 (https://github.com; contact@gcvideoai.app)");
             c.setConnectTimeout(15000);
+            c.setReadTimeout(15000);
             if (c.getResponseCode() == 200) {
                 BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream()));
                 StringBuilder sb = new StringBuilder();
-                String l; while ((l = br.readLine()) != null) sb.append(l);
+                String l;
+                while ((l = br.readLine()) != null) sb.append(l);
                 br.close();
-                JSONObject pages = new JSONObject(sb.toString()).getJSONObject("query").getJSONObject("pages");
-                List<String> urls = new ArrayList<>();
-                Iterator<String> it = pages.keys();
-                while (it.hasNext()) {
-                    JSONObject p = pages.getJSONObject(it.next());
-                    if (p.has("imageinfo")) {
-                        String u = p.getJSONArray("imageinfo").getJSONObject(0).optString("thumburl", "");
-                        if (u.contains(".jpg") || u.contains(".png")) urls.add(u);
+
+                JSONObject json = new JSONObject(sb.toString());
+                if (json.has("query")) {
+                    JSONObject pages = json.getJSONObject("query").getJSONObject("pages");
+                    List<String> urls = new ArrayList<>();
+                    Iterator<String> it = pages.keys();
+                    while (it.hasNext()) {
+                        JSONObject p = pages.getJSONObject(it.next());
+                        if (p.has("thumbnail")) {
+                            String src = p.getJSONObject("thumbnail").optString("source", "");
+                            if (!src.isEmpty()) urls.add(src);
+                        }
+                    }
+                    if (!urls.isEmpty()) {
+                        String chosen = urls.get(idx % urls.size());
+                        HttpURLConnection ic = (HttpURLConnection) new URL(chosen).openConnection();
+                        ic.setRequestProperty("User-Agent", "GCVideoAI/1.0 (https://github.com; contact@gcvideoai.app)");
+                        ic.setConnectTimeout(15000);
+                        Bitmap b = BitmapFactory.decodeStream(ic.getInputStream());
+                        if (b != null) return Bitmap.createScaledBitmap(b, w, h, true);
                     }
                 }
-                if (!urls.isEmpty()) {
-                    HttpURLConnection ic = (HttpURLConnection) new URL(urls.get(idx % urls.size())).openConnection();
-                    ic.setRequestProperty("User-Agent", "GCVideoAI/1.0");
-                    Bitmap b = BitmapFactory.decodeStream(ic.getInputStream());
-                    if (b != null) return Bitmap.createScaledBitmap(b, w, h, true);
-                }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
 
+        // 2. Backup: Picsum Fastly CDN (100% Uptime, Real HD Photos)
         try {
-            String flickr = "https://loremflickr.com" + w + "/" + h + "/" + URLEncoder.encode(q.replace(" ", ","), "UTF-8") + "?lock=" + (idx + 5);
-            HttpURLConnection c = (HttpURLConnection) new URL(flickr).openConnection();
+            String seed = URLEncoder.encode(q.replace(" ", "_") + "_" + idx, "UTF-8");
+            String picsum = "https://picsum.photos/seed/" + seed + "/" + w + "/" + h;
+            HttpURLConnection c = (HttpURLConnection) new URL(picsum).openConnection();
             c.setInstanceFollowRedirects(true);
-            Bitmap b = BitmapFactory.decodeStream(c.getInputStream());
-            if (b != null) return Bitmap.createScaledBitmap(b, w, h, true);
-        } catch (Exception ignored) {}
+            c.setRequestProperty("User-Agent", "Mozilla/5.0");
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(20000);
+            if (c.getResponseCode() == 200) {
+                Bitmap b = BitmapFactory.decodeStream(c.getInputStream());
+                if (b != null) return Bitmap.createScaledBitmap(b, w, h, true);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
         return null;
     }
 
