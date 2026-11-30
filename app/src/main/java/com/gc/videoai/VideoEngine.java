@@ -209,3 +209,195 @@ public class VideoEngine {
         if (s.contains("ladki") || s.contains("girl")) kw.append("indian woman ");
         if (s.contains("ladka") || s.contains("boy")) kw.append("young man ");
         if (s.contains("pyar") || s.contains("love")) kw.append("romantic couple sunset ");
+        if (s.contains("paisa") || s.contains("money")) kw.append("gold coins treasure ");
+        if (s.contains("bhoot") || s.contains("horror")) kw.append("haunted dark forest ");
+        if (s.contains("shadi") || s.contains("wedding")) kw.append("indian wedding ");
+        if (s.contains("mandir") || s.contains("temple")) kw.append("ancient indian temple ");
+
+        if (kw.length() > 0) return kw.toString().trim();
+
+        String cleaned = s.replaceAll("[^a-zA-Z0-9 ]", "").trim();
+        return cleaned.isEmpty() ? "scenic landscape nature" : cleaned;
+    }
+
+    private static Bitmap fetchFreeImage(String prompt, int w, int h, int sceneIdx) {
+        String query = extractSearchKeywords(prompt);
+
+        try {
+            String enc = URLEncoder.encode(query, "UTF-8");
+            String wikiUrl = "https://wikimedia.org"
+                    + enc + "&gsrnamespace=6&gsrlimit=5&prop=imageinfo&iiprop=url&iiurlwidth=" + Math.max(w, 800) + "&format=json";
+
+            HttpURLConnection conn = (HttpURLConnection) new URL(wikiUrl).openConnection();
+            conn.setRequestProperty("User-Agent", "GCVideoAIApp/1.0 (Android)");
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(20000);
+
+            if (conn.getResponseCode() == 200) {
+                BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+                br.close();
+
+                JSONObject json = new JSONObject(sb.toString());
+                if (json.has("query")) {
+                    JSONObject pages = json.getJSONObject("query").getJSONObject("pages");
+                    List<String> imageUrls = new ArrayList<>();
+                    Iterator<String> keys = pages.keys();
+                    while (keys.hasNext()) {
+                        String key = keys.next();
+                        JSONObject page = pages.getJSONObject(key);
+                        if (page.has("imageinfo")) {
+                            JSONObject info = page.getJSONArray("imageinfo").getJSONObject(0);
+                            String thumbUrl = info.optString("thumburl", info.optString("url", ""));
+                            if (thumbUrl.endsWith(".jpg") || thumbUrl.endsWith(".jpeg") || thumbUrl.endsWith(".png")
+                                    || thumbUrl.contains(".jpg/") || thumbUrl.contains(".png/")) {
+                                imageUrls.add(thumbUrl);
+                            }
+                        }
+                    }
+
+                    if (!imageUrls.isEmpty()) {
+                        String chosenUrl = imageUrls.get(sceneIdx % imageUrls.size());
+                        HttpURLConnection imgConn = (HttpURLConnection) new URL(chosenUrl).openConnection();
+                        imgConn.setRequestProperty("User-Agent", "GCVideoAIApp/1.0 (Android)");
+                        imgConn.setConnectTimeout(15000);
+                        imgConn.setReadTimeout(25000);
+                        InputStream is = imgConn.getInputStream();
+                        Bitmap raw = BitmapFactory.decodeStream(is);
+                        is.close();
+                        if (raw != null) return Bitmap.createScaledBitmap(raw, w, h, true);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        try {
+            String tagQuery = query.replace(" ", ",");
+            String flickrUrl = "https://loremflickr.com" + w + "/" + h + "/" + URLEncoder.encode(tagQuery, "UTF-8") + "?lock=" + (sceneIdx + 10);
+            HttpURLConnection conn = (HttpURLConnection) new URL(flickrUrl).openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(25000);
+            if (conn.getResponseCode() == 200) {
+                InputStream is = conn.getInputStream();
+                Bitmap raw = BitmapFactory.decodeStream(is);
+                is.close();
+                if (raw != null) return Bitmap.createScaledBitmap(raw, w, h, true);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return null;
+    }
+
+    private static void drawWrappedText(Canvas canvas, String text, float x, float y, Paint paint, int maxChars) {
+        if (text.length() <= maxChars) {
+            canvas.drawText(text, x, y + 18, paint);
+            return;
+        }
+        int splitIdx = text.lastIndexOf(' ', maxChars);
+        if (splitIdx <= 0) splitIdx = maxChars;
+        String line1 = text.substring(0, splitIdx).trim();
+        String line2 = text.substring(splitIdx).trim();
+        if (line2.length() > maxChars) line2 = line2.substring(0, maxChars - 3) + "...";
+        canvas.drawText(line1, x, y, paint);
+        canvas.drawText(line2, x, y + 40, paint);
+    }
+
+    private static boolean mergeAudioAndVideo(File videoFile, List<File> wavFiles, List<Double> durations, File outFile) {
+        try {
+            int sampleRate = 16000;
+            int channelCount = 1;
+
+            MediaFormat audioFormat = MediaFormat.createAudioFormat("audio/mp4a-latm", sampleRate, channelCount);
+            audioFormat.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+            audioFormat.setInteger(MediaFormat.KEY_BIT_RATE, 64000);
+
+            MediaCodec audioEncoder = MediaCodec.createEncoderByType("audio/mp4a-latm");
+            audioEncoder.configure(audioFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            audioEncoder.start();
+
+            MediaExtractor videoExtractor = new MediaExtractor();
+            videoExtractor.setDataSource(videoFile.getAbsolutePath());
+            int srcVideoTrack = -1;
+            MediaFormat srcVideoFormat = null;
+            for (int i = 0; i < videoExtractor.getTrackCount(); i++) {
+                MediaFormat f = videoExtractor.getTrackFormat(i);
+                if (f.getString(MediaFormat.KEY_MIME).startsWith("video/")) {
+                    srcVideoTrack = i;
+                    srcVideoFormat = f;
+                    break;
+                }
+            }
+            if (srcVideoTrack == -1) return false;
+            videoExtractor.selectTrack(srcVideoTrack);
+
+            MediaMuxer muxer = new MediaMuxer(outFile.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            int outVideoTrack = muxer.addTrack(srcVideoFormat);
+
+            int outAudioTrack = -1;
+            boolean muxerStarted = false;
+            MediaCodec.BufferInfo aInfo = new MediaCodec.BufferInfo();
+            long audioPtsUs = 0;
+
+            for (int i = 0; i < wavFiles.size(); i++) {
+                File wav = wavFiles.get(i);
+                long targetBytes = (long) (durations.get(i) * sampleRate * 2);
+                long writtenBytes = 0;
+
+                if (wav.exists() && wav.length() > 44) {
+                    FileInputStream fis = new FileInputStream(wav);
+                    fis.skip(44);
+                    byte[] buf = new byte[4096];
+                    int read;
+                    while ((read = fis.read(buf)) != -1 && writtenBytes < targetBytes) {
+                        int inIdx = audioEncoder.dequeueInputBuffer(10000);
+                        if (inIdx >= 0) {
+                            ByteBuffer inBuf = audioEncoder.getInputBuffer(inIdx);
+                            inBuf.clear();
+                            inBuf.put(buf, 0, read);
+                            audioEncoder.queueInputBuffer(inIdx, 0, read, audioPtsUs, 0);
+                            audioPtsUs += (long) ((read / 2.0) * 1000000.0 / sampleRate);
+                            writtenBytes += read;
+                        }
+                        int outIdx = audioEncoder.dequeueOutputBuffer(aInfo, 0);
+                        while (outIdx >= 0) {
+                            if (!muxerStarted) {
+                                outAudioTrack = muxer.addTrack(audioEncoder.getOutputFormat());
+                                muxer.start();
+                                muxerStarted = true;
+                            }
+                            ByteBuffer outBuf = audioEncoder.getOutputBuffer(outIdx);
+                            if ((aInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && aInfo.size > 0) {
+                                outBuf.position(aInfo.offset);
+                                outBuf.limit(aInfo.offset + aInfo.size);
+                                muxer.writeSampleData(outAudioTrack, outBuf, aInfo);
+                            }
+                            audioEncoder.releaseOutputBuffer(outIdx, false);
+                            outIdx = audioEncoder.dequeueOutputBuffer(aInfo, 0);
+                        }
+                    }
+                    fis.close();
+                }
+
+                byte[] silence = new byte[4096];
+                while (writtenBytes < targetBytes) {
+                    int toWrite = (int) Math.min(silence.length, targetBytes - writtenBytes);
+                    int inIdx = audioEncoder.dequeueInputBuffer(10000);
+                    if (inIdx >= 0) {
+                        ByteBuffer inBuf = audioEncoder.getInputBuffer(inIdx);
+                        inBuf.clear();
+                        inBuf.put(silence, 0, toWrite);
+                        audioEncoder.queueInputBuffer(inIdx, 0, toWrite, audioPtsUs, 0);
+                        audioPtsUs += (long) ((toWrite / 2.0) * 1000000.0 / sampleRate);
+                        writtenBytes += toWrite;
+                    }
+                    int outIdx = audioEncoder.dequeueOutputBuffer(aInfo, 0);
+                    while (outIdx >= 0) {
+                        if (!muxerStarted) {
