@@ -177,14 +177,26 @@ public class VideoEngine {
             cb.onError("Error: " + e.getMessage());
         }
     }
+    private static String getKeywords(String line) {
+        String s = line.toLowerCase();
+        if (s.contains("raja") || s.contains("king")) return "indian royal king palace";
+        if (s.contains("rani") || s.contains("queen")) return "indian royal queen palace";
+        if (s.contains("mahal") || s.contains("palace")) return "royal palace fort";
+        if (s.contains("jungle") || s.contains("forest")) return "dense green forest";
+        if (s.contains("shikar") || s.contains("sikar")) return "forest horse rider";
+        if (s.contains("gaon") || s.contains("village")) return "indian village nature";
+        if (s.contains("pyar") || s.contains("love")) return "romantic couple sunset";
+        String clean = s.replaceAll("[^a-zA-Z0-9 ]", "").trim();
+        return clean.isEmpty() ? "scenic nature landscape" : clean;
+    }
 
       private static Bitmap fetchFreeImage(String prompt, int w, int h, int idx) {
         String q = getKeywords(prompt);
         // 1. Wikipedia PageImages API (Fast & Reliable)
         try {
-            String api = "https://wikipedia.org"
-                    + URLEncoder.encode(q, "UTF-8")
-                    + "&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=800&format=json";
+ String host = "https://" + "en.wikipedia.org" + "/w/api.php";
+String api = host + "?action=query&generator=search&gsrsearch=" + URLEncoder.encode(q, "UTF-8") + "&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=800&format=json";
+
             HttpURLConnection c = (HttpURLConnection) new URL(api).openConnection();
             c.setRequestProperty("User-Agent", "GCVideoAI/1.0 (https://github.com; contact@gcvideoai.app)");
             c.setConnectTimeout(15000);
